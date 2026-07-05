@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledgerline — Fee Collection CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#0E1620;
+    --ink-soft:#16202C;
+    --ink-line:#243040;
+    --paper:#F3F5F8;
+    --card:#FFFFFF;
+    --line:#E1E6ED;
+    --text:#1B2430;
+    --text-dim:#63707F;
+    --accent:#2E6FBB;      /* primary ledger blue */
+    --accent-deep:#1F4E86;
+    --gain:#1F9D6B;        /* paid / positive */
+    --gain-bg:#E5F6EE;
+    --warn:#D98E37;        /* due soon */
+    --warn-bg:#FCF0DF;
+    --risk:#D6493C;        /* overdue / danger */
+    --risk-bg:#FBE7E4;
+    --mono:'JetBrains Mono', monospace;
+    --disp:'Sora', sans-serif;
+    --body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100vh; overflow:hidden;
+    font-family:var(--body); color:var(--text); background:var(--paper);
+  }
+  button{font-family:var(--body); cursor:pointer;}
+  input,select{font-family:var(--body);}
+
+  /* ============ LOGIN SCREEN ============ */
+  #loginScreen{
+    height:100vh; display:flex;
+  }
+  .login-visual{
+    flex:1.15; background:radial-gradient(circle at 20% 15%, #16273B 0%, var(--ink) 55%, #090D12 100%);
+    position:relative; overflow:hidden; display:flex; flex-direction:column;
+    justify-content:space-between; padding:44px 48px; color:#EAF0F7;
+  }
+  .brandmark{display:flex; align-items:center; gap:12px;}
+  .brandmark .glyph{
+    width:36px; height:36px; border-radius:9px; background:linear-gradient(145deg, var(--accent), #63A6E8);
+    display:flex; align-items:center; justify-content:center; font-family:var(--disp); font-weight:800; color:#fff; font-size:16px;
+  }
+  .brandmark span{font-family:var(--disp); font-weight:700; font-size:18px; letter-spacing:0.3px;}
+  .visual-tagline{font-family:var(--disp); font-weight:700; font-size:30px; line-height:1.28; max-width:420px; margin-top:10px;}
+  .visual-tagline em{color:#7FB4EE; font-style:normal;}
+  .analyzer-wrap{
+    position:relative; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.09);
+    border-radius:14px; padding:18px 20px 14px; backdrop-filter:blur(2px);
+  }
+  .analyzer-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;}
+  .analyzer-head .lbl{font-size:11.5px; letter-spacing:0.09em; text-transform:uppercase; color:#8FA3B8; font-weight:600;}
+  .analyzer-head .val{font-family:var(--mono); font-size:13px; color:#7FE0B8; font-weight:600;}
+  #analyzerSvg{display:block; width:100%; height:132px; overflow:visible;}
+  .bar{ transform-origin:bottom; animation:barPulse 2.6s ease-in-out infinite; }
+  @keyframes barPulse{
+    0%,100%{ transform:scaleY(var(--h0)); }
+    50%{ transform:scaleY(var(--h1)); }
+  }
+  .scanline{ animation:scanMove 3.2s ease-in-out infinite; }
+  @keyframes scanMove{
+    0%{ transform:translateY(0); opacity:.9;}
+    50%{ transform:translateY(96px); opacity:.35;}
+    100%{ transform:translateY(0); opacity:.9;}
+  }
+  .node-pulse{ animation:nodePulse 1.8s ease-in-out infinite; }
+  @keyframes nodePulse{ 0%,100%{opacity:.4; r:2.6;} 50%{opacity:1; r:4.4;} }
+  .analyzer-foot{display:flex; justify-content:space-between; margin-top:10px; font-family:var(--mono); font-size:11px; color:#6C8098;}
+  .footnote{font-size:12.5px; color:#7488A0; max-width:400px; line-height:1.55;}
+
+  .login-panel{
+    flex:1; background:var(--card); display:flex; align-items:center; justify-content:center; padding:40px;
+  }
+  .login-card{width:100%; max-width:360px;}
+  .login-card h1{font-family:var(--disp); font-size:23px; font-weight:700; margin:0 0 6px;}
+  .login-card p.sub{color:var(--text-dim); font-size:13.5px; margin:0 0 28px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:12px; font-weight:600; color:var(--text-dim); margin-bottom:6px; text-transform:uppercase; letter-spacing:.04em;}
+  .field input, .field select{
+    width:100%; padding:11px 12px; border:1.5px solid var(--line); border-radius:8px; font-size:14.5px; outline:none;
+    transition:border-color .15s;
+    background:#fff;
+  }
+  .field input:focus, .field select:focus{border-color:var(--accent);}
+  .btn-primary{
+    width:100%; padding:12px; border:none; border-radius:8px; background:var(--accent); color:#fff;
+    font-weight:600; font-size:14.5px; letter-spacing:.02em; margin-top:6px; transition:background .15s;
+  }
+  .btn-primary:hover{background:var(--accent-deep);}
+  .login-error{color:var(--risk); font-size:13px; margin-top:10px; min-height:16px; font-weight:500;}
+  .hint-box{margin-top:26px; padding:12px 14px; background:var(--paper); border-radius:8px; font-size:12px; color:var(--text-dim); line-height:1.6;}
+  .hint-box b{color:var(--text);}
+
+  /* ============ APP SHELL ============ */
+  #appScreen{height:100vh; display:flex;}
+  .sidebar{
+    width:224px; background:var(--ink); color:#CBD6E2; display:flex; flex-direction:column; flex-shrink:0;
+    padding:20px 14px;
+  }
+  .sidebar .brandmark{padding:2px 8px 22px; border-bottom:1px solid var(--ink-line); margin-bottom:14px;}
+  .sidebar .brandmark span{color:#fff; font-size:16px;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; font-size:13.5px; font-weight:500;
+    color:#A7B6C6; margin-bottom:3px; transition:.15s; border:none; background:none; width:100%; text-align:left;
+  }
+  .nav-item svg{flex-shrink:0; opacity:.85;}
+  .nav-item:hover{background:var(--ink-soft); color:#fff;}
+  .nav-item.active{background:var(--accent); color:#fff;}
+  .nav-spacer{flex:1;}
+  .user-chip{
+    display:flex; align-items:center; gap:10px; padding:10px 10px; border-radius:9px; background:var(--ink-soft); margin-bottom:8px;
+  }
+  .user-chip .av{width:30px; height:30px; border-radius:50%; background:linear-gradient(145deg,var(--accent),#6AA6E6); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; color:#fff; flex-shrink:0;}
+  .user-chip .meta .nm{font-size:12.5px; font-weight:600; color:#fff;}
+  .user-chip .meta .rl{font-size:10.5px; color:#8098AF; text-transform:uppercase; letter-spacing:.05em;}
+
+  .main{flex:1; display:flex; flex-direction:column; min-width:0;}
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:18px 28px; background:#fff; border-bottom:1px solid var(--line); flex-shrink:0;
+  }
+  .topbar h2{font-family:var(--disp); font-size:19px; margin:0;}
+  .topbar .date{font-size:12.5px; color:var(--text-dim); margin-top:2px;}
+  .topbar-actions{display:flex; gap:10px; align-items:center;}
+  .btn{padding:9px 16px; border-radius:8px; font-size:13px; font-weight:600; border:1.5px solid var(--line); background:#fff; color:var(--text); transition:.15s;}
+  .btn:hover{border-color:var(--accent); color:var(--accent);}
+  .btn.solid{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .btn.solid:hover{background:var(--accent-deep); border-color:var(--accent-deep); color:#fff;}
+  .btn.danger-outline{border-color:var(--risk); color:var(--risk);}
+  .btn.danger-outline:hover{background:var(--risk); color:#fff;}
+  .btn.small{padding:6px 10px; font-size:12px;}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+  .btn:disabled:hover{background:inherit; border-color:var(--line); color:var(--text);}
+  .btn.solid:disabled:hover{background:var(--accent); border-color:var(--accent); color:#fff;}
+
+  .view{flex:1; overflow-y:auto; padding:22px 28px;}
+  .view::-webkit-scrollbar{width:8px;} .view::-webkit-scrollbar-thumb{background:#D3DAE2; border-radius:8px;}
+
+  .stat-row{display:flex; gap:14px; margin-bottom:18px;}
+  .stat-card{flex:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px;}
+  .stat-card .lbl{font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); font-weight:600;}
+  .stat-card .num{font-family:var(--mono); font-size:22px; font-weight:700; margin-top:6px;}
+  .stat-card.gain .num{color:var(--gain);}
+  .stat-card.warn .num{color:var(--warn);}
+  .stat-card.risk .num{color:var(--risk);}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+  .card-head{padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center;}
+  .card-head h3{font-family:var(--disp); font-size:15px; margin:0;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{
+    text-align:left; padding:10px 12px; background:#FAFBFD; color:var(--text-dim); font-size:11px; font-weight:700;
+    text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  tbody td{padding:10px 12px; border-bottom:1px solid #EEF1F5; vertical-align:middle; white-space:nowrap;}
+  tbody tr:hover{background:#F9FBFD;}
+  .mono{font-family:var(--mono);}
+  .name-cell .sub{font-size:11px; color:var(--text-dim);}
+  .remarks-cell{white-space:normal; max-width:180px; font-size:12.5px; color:var(--text-dim);}
+  .pill{display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:700;}
+  .pill.gain{background:var(--gain-bg); color:var(--gain);}
+  .pill.warn{background:var(--warn-bg); color:var(--warn);}
+  .pill.risk{background:var(--risk-bg); color:var(--risk);}
+  .icon-btn{border:none; background:none; padding:5px; border-radius:6px; color:var(--text-dim);}
+  .icon-btn:hover{background:#EEF1F5; color:var(--text);}
+  select.period-select{padding:6px 8px; border-radius:6px; border:1.4px solid var(--line); font-size:12.5px;}
+  .empty-state{padding:50px 20px; text-align:center; color:var(--text-dim);}
+  .empty-state .big{font-size:32px; margin-bottom:8px;}
+
+  /* Due list */
+  .due-list{display:flex; flex-direction:column; gap:10px; padding:16px;}
+  .due-row{
+    display:flex; align-items:center; gap:14px; padding:13px 16px; border-radius:10px; border:1px solid var(--line); background:#fff;
+  }
+  .due-row.urgent{border-color:#F2C9A0; background:#FFFBF5;}
+  .due-row.critical{border-color:#F1B7AE; background:#FFF7F6;}
+  .due-row .chk{width:19px; height:19px; accent-color:var(--gain); cursor:pointer; flex-shrink:0;}
+  .due-row .info{flex:1; min-width:0;}
+  .due-row .info .nm{font-weight:600; font-size:13.5px;}
+  .due-row .info .rg{font-family:var(--mono); font-size:11.5px; color:var(--text-dim);}
+  .due-row .amt{font-family:var(--mono); font-weight:700; font-size:14.5px;}
+  .due-row .days{font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:20px; flex-shrink:0;}
+
+  /* Modal */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(14,22,32,0.5); display:none; align-items:center; justify-content:center; z-index:50;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{background:#fff; border-radius:14px; width:460px; max-width:92vw; max-height:88vh; overflow-y:auto; padding:26px 28px;}
+  .modal h3{font-family:var(--disp); margin:0 0 18px; font-size:18px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .modal-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:20px;}
+
+  .admin-row{display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid #EEF1F5;}
+  .admin-row:last-child{border-bottom:none;}
+  .admin-row .av2{width:32px; height:32px; border-radius:9px; background:var(--paper); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; color:var(--accent); border:1px solid var(--line);}
+  .admin-row .nm{font-weight:600; font-size:13.5px;}
+  .admin-row .tag{font-size:10.5px; text-transform:uppercase; color:var(--text-dim); letter-spacing:.05em;}
+  .admin-row .sp{flex:1;}
+
+  .toast{
+    position:fixed; bottom:22px; right:22px; background:var(--ink); color:#fff; padding:12px 18px; border-radius:9px;
+    font-size:13px; font-weight:500; box-shadow:0 8px 24px rgba(0,0,0,.25); opacity:0; transform:translateY(8px); transition:.25s; z-index:100;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN SCREEN ================= -->
+<div id="loginScreen">
+  <div class="login-visual">
+    <div class="brandmark"><div class="glyph">L</div><span>Ledgerline</span></div>
+
+    <div class="visual-tagline">Every fee, tracked.<br>Every due date, <em>anticipated.</em></div>
+
+    <div class="analyzer-wrap">
+      <div class="analyzer-head">
+        <span class="lbl">Collection Analyzer</span>
+        <span class="val" id="analyzerCounter">₹0</span>
+      </div>
+      <svg id="analyzerSvg" viewBox="0 0 400 120" preserveAspectRatio="none">
+        <line x1="0" y1="30" x2="400" y2="30" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        <line x1="0" y1="60" x2="400" y2="60" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        <line x1="0" y1="90" x2="400" y2="90" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        <g id="barsGroup"></g>
+        <polyline id="trendLine" points="" fill="none" stroke="#7FE0B8" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+        <g id="nodesGroup"></g>
+        <rect class="scanline" x="0" y="0" width="400" height="1.4" fill="#7FB4EE"/>
+      </svg>
+      <div class="analyzer-foot">
+        <span>MODEL: LEDGER-TREND v2</span>
+        <span id="analyzerStatus">scanning receivables…</span>
+      </div>
+    </div>
+
+    <div class="footnote">A lightweight fee-collection workspace: track cash &amp; bank receipts, auto-compute due dates by period, and get a 10-day heads-up before any fee falls due.</div>
+  </div>
+
+  <div class="login-panel">
+    <div class="login-card">
+      <h1>Sign in</h1>
+      <p class="sub">Access your fee collection dashboard</p>
+      <div class="field">
+        <label>Username</label>
+        <input id="loginUser" type="text" placeholder="e.g. superadmin" autocomplete="username" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('loginPass').focus();}">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter'){event.preventDefault(); attemptLogin();}">
+      </div>
+      <button class="btn-primary" onclick="attemptLogin()">Sign In</button>
+      <div class="login-error" id="loginError"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP SCREEN ================= -->
+<div id="appScreen" style="display:none;">
+  <div class="sidebar">
+    <div class="brandmark"><div class="glyph">L</div><span>Ledgerline</span></div>
+
+    <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" data-view="due" onclick="switchView('due')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      Due Reminders <span id="dueBadge" style="margin-left:auto; background:var(--warn); color:#fff; border-radius:10px; padding:1px 7px; font-size:10.5px;"></span>
+    </button>
+    <button class="nav-item" data-view="monthly" onclick="switchView('monthly')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Monthly Report
+    </button>
+    <button class="nav-item" data-view="backup" onclick="switchView('backup')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+      Backup &amp; Restore
+    </button>
+    <button class="nav-item" data-view="admins" id="navAdmins" onclick="switchView('admins')" style="display:none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.2a3.2 3.2 0 0 1 0 6.2"/><path d="M18 14.3c2.4.5 4 2.2 4 5.7"/></svg>
+      Manage Admins
+    </button>
+    <button class="nav-item" data-view="passwords" id="navPasswords" onclick="switchView('passwords')" style="display:none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      Password Settings
+    </button>
+
+    <div class="nav-spacer"></div>
+    <div class="user-chip">
+      <div class="av" id="sideAvatar">S</div>
+      <div class="meta"><div class="nm" id="sideName">Super Admin</div><div class="rl" id="sideRole">superadmin</div></div>
+    </div>
+    <button class="nav-item" onclick="logout()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      Log Out
+    </button>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <h2 id="viewTitle">Dashboard</h2>
+        <div class="date" id="todayDate"></div>
+      </div>
+      <div class="topbar-actions" id="topbarActions"></div>
+    </div>
+    <div class="view" id="viewArea"></div>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-overlay" id="studentModalOverlay">
+  <div class="modal">
+    <h3 id="studentModalTitle">Add Student</h3>
+    <input type="hidden" id="editStudentId">
+    <div class="field"><label>Student Name</label><input id="fName" type="text" placeholder="Full name" onkeydown="focusNextOnEnter(event,'fPhone')"></div>
+    <div class="field"><label>Phone Number</label><input id="fPhone" type="tel" placeholder="e.g. 9847012345" onkeydown="focusNextOnEnter(event,'fTotal')"></div>
+    <div class="grid2">
+      <div class="field"><label>Total Fee Amount (₹)</label><input id="fTotal" type="number" min="0" placeholder="0" onkeydown="focusNextOnEnter(event,'fUptoDate')"></div>
+      <div class="field"><label>Received Upto Date</label><input id="fUptoDate" type="date" onkeydown="focusNextOnEnter(event,'fCash')"></div>
+      <div class="field"><label>Cash Received (₹)</label><input id="fCash" type="number" min="0" placeholder="0" onkeydown="focusNextOnEnter(event,'fBank')"></div>
+      <div class="field"><label>Bank Received (₹)</label><input id="fBank" type="number" min="0" placeholder="0" onkeydown="focusNextOnEnter(event,'fUniform')"></div>
+    </div>
+    <div class="field">
+      <label>Uniform Amount Collected (₹) <span style="text-transform:none; font-weight:400; color:var(--text-dim);">— kept as a separate account, not added to fee total</span></label>
+      <input id="fUniform" type="number" min="0" placeholder="0" onkeydown="focusNextOnEnter(event,'fPeriod')">
+    </div>
+    <div class="field">
+      <label>Fee Period</label>
+      <select id="fPeriod" onkeydown="focusNextOnEnter(event,'fRemarks')">
+        <option value="1">1 Month</option>
+        <option value="3">3 Months</option>
+        <option value="6">6 Months</option>
+        <option value="12">1 Year</option>
+      </select>
+    </div>
+    <div class="field"><label>Remarks</label><input id="fRemarks" type="text" placeholder="Optional note" onkeydown="if(event.key==='Enter'){event.preventDefault(); saveStudent();}"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeStudentModal()">Cancel</button>
+      <button class="btn solid" onclick="saveStudent()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="adminModalOverlay">
+  <div class="modal">
+    <h3>Create Admin</h3>
+    <div class="field"><label>Username</label><input id="aUser" type="text" placeholder="e.g. reception1" onkeydown="focusNextOnEnter(event,'aPass')"></div>
+    <div class="field"><label>Password</label><input id="aPass" type="text" placeholder="Set a password" onkeydown="if(event.key==='Enter'){event.preventDefault(); createAdmin();}"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAdminModal()">Cancel</button>
+      <button class="btn solid" onclick="createAdmin()">Create</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pwModalOverlay">
+  <div class="modal">
+    <h3 id="pwModalTitle">Change Password</h3>
+    <input type="hidden" id="pwTarget">
+    <div class="field"><label>New Password</label><input id="pwNew" type="text" placeholder="Enter new password" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePassword();}"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closePwModal()">Cancel</button>
+      <button class="btn solid" onclick="savePassword()">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="restoreFileInput" accept="application/json" style="display:none;" onchange="handleRestoreFile(event)">
+<input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelImportFile(event)">
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== IN-MEMORY DATA (resets on page reload — no browser storage used) ===================== */
+let superAdmin = { username:'superadmin', password:'Super@123' };
+let admins = []; // {username, password}
+let students = [];
+let regCounter = 1;
+let currentUser = null; // {username, role}
+let currentView = 'dashboard';
+
+function pad(n, len){ return String(n).padStart(len,'0'); }
+function newRegNo(){ return 'STU' + pad(regCounter++, 4); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(d){
+  if(!d) return '—';
+  const dt = (d instanceof Date) ? d : new Date(d);
+  return dt.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+}
+function fmtMoney(n){ return '₹' + Number(n||0).toLocaleString('en-IN'); }
+
+/* Due date = last day of the month reached after adding N months to the received-upto-date */
+function computeDueDate(uptoDateStr, months){
+  const d = new Date(uptoDateStr);
+  const year = d.getFullYear();
+  const month = d.getMonth();
+  return new Date(year, month + Number(months) + 1, 0); // day 0 = last day of target month
+}
+
+/* seed demo data so the dashboard & due list aren't empty */
+(function seed(){
+  const t = new Date();
+  const mk = (offsetDays) => { const x = new Date(t); x.setDate(x.getDate()+offsetDays); return x.toISOString().slice(0,10); };
+  const seedList = [
+    {name:'Aditya Menon', phone:'9847012345', total:6000, cash:6000, bank:0, uniform:800, upto: mk(-27), period:1, remarks:'Regular payer'},
+    {name:'Fathima Rasheed', phone:'9744098123', total:15000, cash:5000, bank:10000, uniform:0, upto: mk(-85), period:3, remarks:''},
+    {name:'Rohan Pillai', phone:'9895567234', total:6000, cash:0, bank:6000, uniform:800, upto: mk(-2), period:1, remarks:'Pays via UPI'},
+    {name:'Sneha Nair', phone:'9633445566', total:30000, cash:10000, bank:20000, uniform:1200, upto: mk(-179), period:6, remarks:'Scholarship partial'},
+  ];
+  seedList.forEach(s=>{
+    students.push({
+      id: crypto.randomUUID(),
+      regNo: newRegNo(),
+      name: s.name,
+      phone: s.phone,
+      total: s.total,
+      cash: s.cash,
+      bank: s.bank,
+      uniform: s.uniform,
+      uptoDate: s.upto,
+      period: s.period,
+      dueDate: computeDueDate(s.upto, s.period).toISOString().slice(0,10),
+      remarks: s.remarks,
+      paidCycle: false
+    });
+  });
+})();
+
+/* ===================== LOGIN ANALYZER GRAPHIC ===================== */
+(function initAnalyzer(){
+  const barsGroup = document.getElementById('barsGroup');
+  const nodesGroup = document.getElementById('nodesGroup');
+  const trend = document.getElementById('trendLine');
+  const n = 22, w = 400/n;
+  let points = [];
+  let bars = [];
+  for(let i=0;i<n;i++){
+    const h0 = 20 + Math.random()*70;
+    const h1 = 20 + Math.random()*70;
+    const x = i*w + w*0.22;
+    const bw = w*0.56;
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('class','bar');
+    rect.setAttribute('x', x);
+    rect.setAttribute('width', bw);
+    rect.setAttribute('y', 118 - h0);
+    rect.setAttribute('height', h0);
+    rect.setAttribute('rx', 1.5);
+    rect.setAttribute('fill', i%3===0 ? 'rgba(127,224,184,0.55)' : 'rgba(127,180,238,0.35)');
+    rect.style.setProperty('--h0', 1);
+    rect.style.setProperty('--h1', (h1/h0).toFixed(2));
+    rect.style.animationDelay = (i*0.06)+'s';
+    barsGroup.appendChild(rect);
+    points.push([x+bw/2, 118-h1]);
+  }
+  trend.setAttribute('points', points.map(p=>p.join(',')).join(' '));
+  [4,9,14,19].forEach(i=>{
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('class','node-pulse');
+    c.setAttribute('cx', points[i][0]); c.setAttribute('cy', points[i][1]); c.setAttribute('r','3');
+    c.setAttribute('fill','#7FE0B8');
+    c.style.animationDelay=(i*0.12)+'s';
+    nodesGroup.appendChild(c);
+  });
+
+  // decorative counter ticking up to total demo collections
+  const counterEl = document.getElementById('analyzerCounter');
+  const target = 57000; let cur=0;
+  const step = Math.max(1, Math.round(target/60));
+  const iv = setInterval(()=>{
+    cur += step;
+    if(cur>=target){ cur=target; clearInterval(iv); }
+    counterEl.textContent = '₹'+cur.toLocaleString('en-IN');
+  }, 30);
+  const statuses = ['scanning receivables…','projecting due cycles…','flagging upcoming dues…','model synced.'];
+  let si=0;
+  setInterval(()=>{ si=(si+1)%statuses.length; document.getElementById('analyzerStatus').textContent = statuses[si]; }, 2600);
+})();
+
+/* ===================== KEYBOARD NAV ===================== */
+function focusNextOnEnter(evt, nextId){
+  if(evt.key==='Enter'){
+    evt.preventDefault();
+    const el = document.getElementById(nextId);
+    if(el) el.focus();
+  }
+}
+
+/* ===================== AUTH ===================== */
+function attemptLogin(){
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginError');
+  if(!u || !p){ errEl.textContent = 'Please enter both username and password.'; return; }
+
+  if(u === superAdmin.username && p === superAdmin.password){
+    currentUser = { username: u, role:'superadmin' };
+  } else {
+    const found = admins.find(a=>a.username===u && a.password===p);
+    if(found){ currentUser = { username:u, role:'admin' }; }
+  }
+
+  if(!currentUser){
+    errEl.textContent = 'Invalid username or password.';
+    return;
+  }
+  errEl.textContent = '';
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('appScreen').style.display='flex';
+  document.getElementById('navAdmins').style.display = currentUser.role==='superadmin' ? 'flex' : 'none';
+  document.getElementById('navPasswords').style.display = currentUser.role==='superadmin' ? 'flex' : 'none';
+  document.getElementById('sideAvatar').textContent = currentUser.username[0].toUpperCase();
+  document.getElementById('sideName').textContent = currentUser.username;
+  document.getElementById('sideRole').textContent = currentUser.role;
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-IN',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  switchView('dashboard');
+}
+function logout(){
+  currentUser = null;
+  document.getElementById('loginUser').value=''; document.getElementById('loginPass').value='';
+  document.getElementById('appScreen').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+}
+
+/* ===================== VIEW ROUTER ===================== */
+function switchView(view){
+  currentView = view;
+  document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+  const titles = {dashboard:'Dashboard', due:'Due Reminders', monthly:'Monthly Report', backup:'Backup & Restore', admins:'Manage Admins', passwords:'Password Settings'};
+  document.getElementById('viewTitle').textContent = titles[view];
+  renderTopbarActions();
+  if(view==='dashboard') renderDashboard();
+  if(view==='due') renderDueView();
+  if(view==='monthly') renderMonthlyView();
+  if(view==='backup') renderBackupView();
+  if(view==='admins') renderAdminsView();
+  if(view==='passwords') renderPasswordsView();
+  updateDueBadge();
+}
+function renderTopbarActions(){
+  const el = document.getElementById('topbarActions');
+  el.innerHTML='';
+  if(currentView==='dashboard'){
+    el.innerHTML = `<button class="btn" onclick="document.getElementById('excelFileInput').click()">⬆ Import Excel</button>
+      <button class="btn solid" onclick="openStudentModal()">+ Add Student</button>`;
+  } else if(currentView==='admins'){
+    el.innerHTML = `<button class="btn solid" onclick="openAdminModal()">+ Create Admin</button>`;
+  }
+}
+
+/* ===================== DASHBOARD ===================== */
+function renderDashboard(){
+  const totalCash = students.reduce((s,x)=>s+Number(x.cash),0);
+  const totalBank = students.reduce((s,x)=>s+Number(x.bank),0);
+  const totalDue = students.reduce((s,x)=>s + Math.max(0, x.total - x.cash - x.bank), 0);
+  const totalUniform = students.reduce((s,x)=>s+Number(x.uniform||0),0);
+
+  let rows = students.map((s,i)=>{
+    const balance = Math.max(0, s.total - s.cash - s.bank);
+    const balPill = balance===0 ? `<span class="pill gain">Cleared</span>` : `<span class="pill risk">${fmtMoney(balance)}</span>`;
+    return `
+    <tr>
+      <td class="mono">${i+1}</td>
+      <td class="mono">${s.regNo}</td>
+      <td class="name-cell"><div>${s.name}</div></td>
+      <td class="mono">${s.phone || '—'}</td>
+      <td class="mono">${fmtMoney(s.cash)}</td>
+      <td class="mono">${fmtMoney(s.bank)}</td>
+      <td>${balPill}</td>
+      <td class="mono" style="color:#7A4FB0;">${fmtMoney(s.uniform||0)}</td>
+      <td class="mono">${fmtDate(s.uptoDate)}</td>
+      <td>
+        <select class="period-select" onchange="changePeriod('${s.id}', this.value)">
+          <option value="1" ${s.period==1?'selected':''}>1 Month</option>
+          <option value="3" ${s.period==3?'selected':''}>3 Months</option>
+          <option value="6" ${s.period==6?'selected':''}>6 Months</option>
+          <option value="12" ${s.period==12?'selected':''}>1 Year</option>
+        </select>
+      </td>
+      <td class="mono">${fmtDate(s.dueDate)}</td>
+      <td class="remarks-cell">${s.remarks ? s.remarks : '—'}</td>
+      <td>
+        <button class="icon-btn" title="Edit" onclick="openStudentModal('${s.id}')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button class="icon-btn" title="Delete" onclick="deleteStudent('${s.id}')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  if(students.length===0){
+    rows = `<tr><td colspan="13"><div class="empty-state"><div class="big">🗂️</div>No students yet. Click "Add Student" to begin.</div></td></tr>`;
+  }
+
+  document.getElementById('viewArea').innerHTML = `
+    <div class="stat-row">
+      <div class="stat-card"><div class="lbl">Total Students</div><div class="num">${students.length}</div></div>
+      <div class="stat-card gain"><div class="lbl">Cash Collected</div><div class="num">${fmtMoney(totalCash)}</div></div>
+      <div class="stat-card gain"><div class="lbl">Bank Collected</div><div class="num">${fmtMoney(totalBank)}</div></div>
+      <div class="stat-card risk"><div class="lbl">Outstanding Balance</div><div class="num">${fmtMoney(totalDue)}</div></div>
+      <div class="stat-card" style="border-color:#D9C7EE;"><div class="lbl">Uniform Account (separate)</div><div class="num" style="color:#7A4FB0;">${fmtMoney(totalUniform)}</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Fee Ledger</h3></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr>
+            <th>Sl No</th><th>Reg No</th><th>Name</th><th>Phone</th><th>Cash</th><th>Bank</th><th>Balance</th>
+            <th style="color:#7A4FB0;">Uniform (sep. a/c)</th>
+            <th>Received Upto</th><th>Fee Period</th><th>Next Due</th><th>Remarks</th><th></th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function changePeriod(id, val){
+  const s = students.find(x=>x.id===id);
+  s.period = Number(val);
+  s.dueDate = computeDueDate(s.uptoDate, s.period).toISOString().slice(0,10);
+  renderDashboard();
+  updateDueBadge();
+  showToast('Fee period updated — next due date recalculated.');
+}
+
+/* ===================== STUDENT MODAL ===================== */
+function openStudentModal(id){
+  document.getElementById('editStudentId').value = id || '';
+  if(id){
+    const s = students.find(x=>x.id===id);
+    document.getElementById('studentModalTitle').textContent = 'Edit Student — ' + s.regNo;
+    document.getElementById('fName').value = s.name;
+    document.getElementById('fPhone').value = s.phone || '';
+    document.getElementById('fTotal').value = s.total;
+    document.getElementById('fUptoDate').value = s.uptoDate;
+    document.getElementById('fCash').value = s.cash;
+    document.getElementById('fBank').value = s.bank;
+    document.getElementById('fUniform').value = s.uniform || 0;
+    document.getElementById('fPeriod').value = s.period;
+    document.getElementById('fRemarks').value = s.remarks;
+  } else {
+    document.getElementById('studentModalTitle').textContent = 'Add Student';
+    ['fName','fPhone','fTotal','fCash','fBank','fUniform','fRemarks'].forEach(id2=>document.getElementById(id2).value='');
+    document.getElementById('fUptoDate').value = todayStr();
+    document.getElementById('fPeriod').value = '1';
+  }
+  document.getElementById('studentModalOverlay').classList.add('open');
+}
+function closeStudentModal(){ document.getElementById('studentModalOverlay').classList.remove('open'); }
+
+function saveStudent(){
+  const id = document.getElementById('editStudentId').value;
+  const name = document.getElementById('fName').value.trim();
+  const phone = document.getElementById('fPhone').value.trim();
+  const total = Number(document.getElementById('fTotal').value)||0;
+  const upto = document.getElementById('fUptoDate').value;
+  const cash = Number(document.getElementById('fCash').value)||0;
+  const bank = Number(document.getElementById('fBank').value)||0;
+  const uniform = Number(document.getElementById('fUniform').value)||0;
+  const period = Number(document.getElementById('fPeriod').value);
+  const remarks = document.getElementById('fRemarks').value.trim();
+
+  if(!name || !upto){ showToast('Please enter name and received-upto date.'); return; }
+
+  const dueDate = computeDueDate(upto, period).toISOString().slice(0,10);
+
+  if(id){
+    const s = students.find(x=>x.id===id);
+    Object.assign(s, {name,phone,total,uptoDate:upto,cash,bank,uniform,period,remarks,dueDate});
+    showToast('Student record updated.');
+  } else {
+    students.push({
+      id: crypto.randomUUID(), regNo:newRegNo(), name, phone, total, uptoDate:upto, cash, bank, uniform, period, remarks, dueDate, paidCycle:false
+    });
+    showToast('Student added to ledger.');
+  }
+  closeStudentModal();
+  renderDashboard();
+  updateDueBadge();
+}
+function deleteStudent(id){
+  if(!confirm('Remove this student record?')) return;
+  students = students.filter(x=>x.id!==id);
+  renderDashboard();
+  updateDueBadge();
+}
+
+/* ===================== DUE REMINDERS ===================== */
+function daysBetween(a,b){
+  const MS = 86400000;
+  const d1 = new Date(a.getFullYear(),a.getMonth(),a.getDate());
+  const d2 = new Date(b.getFullYear(),b.getMonth(),b.getDate());
+  return Math.round((d2-d1)/MS);
+}
+function getDueSoonList(){
+  const today = new Date();
+  return students.filter(s=>{
+    if(s.paidCycle) return false;
+    const due = new Date(s.dueDate);
+    const diff = daysBetween(today, due);
+    return diff <= 10; // within 10 days before due (includes already-due/overdue)
+  }).sort((a,b)=> new Date(a.dueDate) - new Date(b.dueDate));
+}
+function updateDueBadge(){
+  const n = getDueSoonList().length;
+  const badge = document.getElementById('dueBadge');
+  badge.textContent = n>0 ? n : '';
+  badge.style.display = n>0 ? 'inline-block' : 'none';
+}
+function renderDueView(){
+  const list = getDueSoonList();
+  const today = new Date();
+  let rows = list.map(s=>{
+    const due = new Date(s.dueDate);
+    const diff = daysBetween(today, due);
+    const balance = Math.max(0, s.total - s.cash - s.bank);
+    const amount = balance>0 ? balance : s.total;
+    let cls='', dayLabel='', dayStyle='';
+    if(diff<0){ cls='critical'; dayLabel=Math.abs(diff)+' day(s) overdue'; dayStyle='background:var(--risk-bg); color:var(--risk);'; }
+    else if(diff<=3){ cls='urgent'; dayLabel= diff===0?'Due today':diff+' day(s) left'; dayStyle='background:var(--warn-bg); color:var(--warn);'; }
+    else { dayLabel= diff+' day(s) left'; dayStyle='background:#EAF1FB; color:var(--accent-deep);'; }
+    return `
+    <div class="due-row ${cls}">
+      <input type="checkbox" class="chk" id="chk-${s.id}" title="Tick once fee is received" onchange="toggleDueCheck('${s.id}')">
+      <div class="info">
+        <div class="nm">${s.name}</div>
+        <div class="rg">${s.regNo} · Next due ${fmtDate(s.dueDate)}</div>
+      </div>
+      <div class="amt">${fmtMoney(amount)}</div>
+      <div class="days" style="${dayStyle}">${dayLabel}</div>
+      <button class="btn small solid" id="btn-${s.id}" disabled onclick="markPaid('${s.id}')">Paid</button>
+    </div>`;
+  }).join('');
+
+  if(list.length===0){
+    rows = `<div class="empty-state"><div class="big">✅</div>No fees due within the next 10 days.</div>`;
+  }
+
+  document.getElementById('viewArea').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h3>Due within 10 days</h3>
+        <span style="font-size:12px; color:var(--text-dim);">Tick the box once fee is received, then click "Paid" to confirm — the student disappears from this list.</span>
+      </div>
+      <div class="due-list">${rows}</div>
+    </div>`;
+}
+function toggleDueCheck(id){
+  const chk = document.getElementById('chk-'+id);
+  const btn = document.getElementById('btn-'+id);
+  if(btn) btn.disabled = !chk.checked;
+}
+function markPaid(id){
+  const s = students.find(x=>x.id===id);
+  s.paidCycle = true;
+  showToast(s.name + ' — payment confirmed.');
+  setTimeout(()=>{ renderDueView(); updateDueBadge(); }, 220);
+}
+
+/* ===================== EXCEL IMPORT ===================== */
+function normalizeKey(k){
+  return String(k).toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+function findVal(norm, patterns){
+  for(const key in norm){
+    for(const p of patterns){
+      if(key.includes(p)) return norm[key];
+    }
+  }
+  return '';
+}
+function excelDateToStr(val){
+  if(!val && val!==0) return '';
+  if(val instanceof Date && !isNaN(val)) return val.toISOString().slice(0,10);
+  if(typeof val === 'number'){
+    // Excel serial date fallback (days since 1899-12-30)
+    const ms = Math.round((val - 25569) * 86400 * 1000);
+    const d = new Date(ms);
+    if(!isNaN(d)) return d.toISOString().slice(0,10);
+  }
+  const parsed = new Date(val);
+  if(!isNaN(parsed)) return parsed.toISOString().slice(0,10);
+  return '';
+}
+function snapPeriod(n){
+  const valid = [1,3,6,12];
+  return valid.reduce((a,b)=> Math.abs(b-n) < Math.abs(a-n) ? b : a);
+}
+function parsePeriod(val){
+  if(typeof val === 'number' && val>0) return snapPeriod(val);
+  const str = String(val).toLowerCase();
+  if(str.includes('year')) return 12;
+  const m = str.match(/\d+/);
+  if(m) return snapPeriod(Number(m[0]));
+  return 1;
+}
+function numVal(v){
+  const n = Number(String(v).replace(/[^0-9.\-]/g,''));
+  return isNaN(n) ? 0 : n;
+}
+function highestRegNum(){
+  let max = 0;
+  [...students].forEach(s=>{
+    const m = String(s.regNo||'').match(/(\d+)\s*$/);
+    if(m) max = Math.max(max, Number(m[0]));
+  });
+  return max;
+}
+
+function handleExcelImportFile(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, {defval:''});
+      if(json.length===0){ showToast('No data rows found in this file.'); evt.target.value=''; return; }
+
+      let imported=0, skipped=0;
+      const existingRegNos = new Set(students.map(s=>s.regNo));
+
+      json.forEach(row=>{
+        const norm = {};
+        Object.keys(row).forEach(k=>{ norm[normalizeKey(k)] = row[k]; });
+
+        const name = String(findVal(norm, ['name'])).trim();
+        if(!name){ skipped++; return; }
+
+        const phone = String(findVal(norm, ['phone','mobile','contact'])).trim();
+        const cash = numVal(findVal(norm, ['cash']));
+        const bank = numVal(findVal(norm, ['bank']));
+        const balance = numVal(findVal(norm, ['balance']));
+        const uniform = numVal(findVal(norm, ['uniform']));
+        const uptoRaw = findVal(norm, ['receivedupto','upto']);
+        const dueRaw = findVal(norm, ['nextdue','duedate','due']);
+        const periodRaw = findVal(norm, ['feeperiod','period']);
+        const remarks = String(findVal(norm, ['remarks','remark','notes'])).trim();
+        let regNo = String(findVal(norm, ['regno','registrationno','regno.']) || '').trim();
+
+        const uptoDate = excelDateToStr(uptoRaw) || todayStr();
+        const period = parsePeriod(periodRaw);
+        let dueDate = excelDateToStr(dueRaw);
+        if(!dueDate) dueDate = computeDueDate(uptoDate, period).toISOString().slice(0,10);
+
+        const total = cash + bank + balance; // Balance = Total - Cash - Bank, so Total is derived
+
+        if(!regNo || existingRegNos.has(regNo)){
+          regNo = newRegNo();
+        } else {
+          existingRegNos.add(regNo);
+        }
+
+        students.push({
+          id: crypto.randomUUID(),
+          regNo, name, phone, total, cash, bank, uniform,
+          uptoDate, period, dueDate, remarks, paidCycle:false
+        });
+        imported++;
+      });
+
+      regCounter = Math.max(regCounter, highestRegNum()+1);
+      renderDashboard();
+      updateDueBadge();
+      showToast(`Imported ${imported} student${imported===1?'':'s'}${skipped ? ', skipped '+skipped+' row(s) without a name' : ''}.`);
+    }catch(err){
+      showToast('Could not read this file. Please check the column format and try again.');
+    }
+    evt.target.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ===================== MONTHLY REPORT ===================== */
+function monthKey(dateStr){
+  const d = new Date(dateStr);
+  return d.getFullYear() + '-' + pad(d.getMonth()+1, 2);
+}
+function monthLabel(key){
+  const [y,m] = key.split('-');
+  return new Date(Number(y), Number(m)-1, 1).toLocaleDateString('en-IN',{month:'long', year:'numeric'});
+}
+function buildMonthlyData(){
+  const map = {}; // key -> {collected, due, uniform}
+  const ensure = (k) => { if(!map[k]) map[k] = {collected:0, due:0, uniform:0}; return map[k]; };
+
+  students.forEach(s=>{
+    // Collected: fee (cash+bank) attributed to the month it was received-upto
+    const cKey = monthKey(s.uptoDate);
+    ensure(cKey).collected += Number(s.cash||0) + Number(s.bank||0);
+    ensure(cKey).uniform += Number(s.uniform||0);
+
+    // Due: outstanding balance attributed to the month it falls due
+    const dKey = monthKey(s.dueDate);
+    const balance = Math.max(0, s.total - s.cash - s.bank);
+    ensure(dKey).due += balance;
+  });
+  return map;
+}
+function renderMonthlyView(){
+  const map = buildMonthlyData();
+  const keys = Object.keys(map).sort();
+  let totalCollected=0, totalDue=0, totalUniform=0;
+  let rows = keys.map(k=>{
+    const r = map[k];
+    totalCollected += r.collected; totalDue += r.due; totalUniform += r.uniform;
+    return `<tr>
+      <td>${monthLabel(k)}</td>
+      <td class="mono">${fmtMoney(r.collected)}</td>
+      <td class="mono">${r.due>0 ? `<span class="pill risk">${fmtMoney(r.due)}</span>` : `<span class="pill gain">${fmtMoney(0)}</span>`}</td>
+      <td class="mono" style="color:#7A4FB0;">${fmtMoney(r.uniform)}</td>
+    </tr>`;
+  }).join('');
+
+  if(keys.length===0){
+    rows = `<tr><td colspan="4"><div class="empty-state"><div class="big">📅</div>No records to summarize yet.</div></td></tr>`;
+  } else {
+    rows += `<tr style="background:#FAFBFD; font-weight:700;">
+      <td>Total</td>
+      <td class="mono">${fmtMoney(totalCollected)}</td>
+      <td class="mono">${fmtMoney(totalDue)}</td>
+      <td class="mono" style="color:#7A4FB0;">${fmtMoney(totalUniform)}</td>
+    </tr>`;
+  }
+
+  document.getElementById('viewArea').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h3>Month-wise Due &amp; Collected</h3>
+        <span style="font-size:12px; color:var(--text-dim);">Fee collected is grouped by "Received Upto" month; fee due is grouped by "Next Due" month. Uniform account is shown separately and never merged into fee totals.</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Month</th><th>Fee Collected</th><th>Fee Due</th><th style="color:#7A4FB0;">Uniform Collected</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+/* ===================== BACKUP & RESTORE ===================== */
+function renderBackupView(){
+  const lastCount = students.length;
+  document.getElementById('viewArea').innerHTML = `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-head"><h3>Download Backup</h3></div>
+      <div style="padding:18px;">
+        <p style="margin:0 0 14px; font-size:13.5px; color:var(--text-dim); line-height:1.6;">
+          Saves everything currently in the ledger — students, fee records, admin accounts and passwords — into one file on your computer.
+          Keep this file safe; use it to recover your data if the page fails to load or data is lost.
+        </p>
+        <button class="btn solid" onclick="exportBackup()">⬇ Download Backup (${lastCount} student record${lastCount===1?'':'s'})</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Restore from Backup</h3></div>
+      <div style="padding:18px;">
+        <p style="margin:0 0 14px; font-size:13.5px; color:var(--text-dim); line-height:1.6;">
+          Upload a previously downloaded backup file to restore all records. <b>This replaces all current data</b> in this session.
+        </p>
+        <button class="btn" onclick="document.getElementById('restoreFileInput').click()">⬆ Upload Backup File</button>
+      </div>
+    </div>`;
+}
+function exportBackup(){
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: 'Ledgerline Fee Collection CRM',
+    version: 1,
+    regCounter, students, admins, superAdmin
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `ledgerline-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Backup downloaded.');
+}
+function handleRestoreFile(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!Array.isArray(data.students)) throw new Error('Invalid file');
+      if(!confirm('Restoring will replace all current data in this session. Continue?')) { evt.target.value=''; return; }
+      students = data.students || [];
+      admins = data.admins || [];
+      regCounter = data.regCounter || (students.length+1);
+      if(data.superAdmin && data.superAdmin.username && data.superAdmin.password){ superAdmin = data.superAdmin; }
+      showToast('Backup restored successfully.');
+      switchView('dashboard');
+    }catch(e){
+      showToast('Could not read this file — please check it is a valid backup.');
+    }
+    evt.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+/* ===================== ADMIN MANAGEMENT (Super Admin only) ===================== */
+function renderAdminsView(){
+  let rows = admins.map(a=>`
+    <div class="admin-row">
+      <div class="av2">${a.username[0].toUpperCase()}</div>
+      <div><div class="nm">${a.username}</div><div class="tag">admin</div></div>
+      <div class="sp"></div>
+      <button class="btn small" onclick="openPwModal('${a.username}')">Change Password</button>
+      <button class="btn small danger-outline" onclick="deleteAdmin('${a.username}')">Remove</button>
+    </div>`).join('');
+  if(admins.length===0){
+    rows = `<div class="empty-state"><div class="big">👤</div>No admin accounts yet. Click "Create Admin" to add one.</div>`;
+  }
+  document.getElementById('viewArea').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Admin Accounts</h3></div>
+      ${rows}
+    </div>`;
+}
+function openAdminModal(){
+  document.getElementById('aUser').value=''; document.getElementById('aPass').value='';
+  document.getElementById('adminModalOverlay').classList.add('open');
+}
+function closeAdminModal(){ document.getElementById('adminModalOverlay').classList.remove('open'); }
+function createAdmin(){
+  const u = document.getElementById('aUser').value.trim();
+  const p = document.getElementById('aPass').value;
+  if(!u || !p){ showToast('Enter both username and password.'); return; }
+  if(u===superAdmin.username || admins.some(a=>a.username===u)){ showToast('Username already exists.'); return; }
+  admins.push({username:u, password:p});
+  closeAdminModal();
+  renderAdminsView();
+  showToast('Admin account created.');
+}
+function deleteAdmin(u){
+  if(!confirm('Remove admin "'+u+'"?')) return;
+  admins = admins.filter(a=>a.username!==u);
+  renderAdminsView();
+}
+
+/* ===================== PASSWORD SETTINGS (Super Admin only) ===================== */
+function renderPasswordsView(){
+  let adminRows = admins.map(a=>`
+    <div class="admin-row">
+      <div class="av2">${a.username[0].toUpperCase()}</div>
+      <div><div class="nm">${a.username}</div><div class="tag">admin</div></div>
+      <div class="sp"></div>
+      <button class="btn small" onclick="openPwModal('${a.username}')">Change Password</button>
+    </div>`).join('') || `<div class="empty-state" style="padding:30px;">No admin accounts yet.</div>`;
+
+  document.getElementById('viewArea').innerHTML = `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-head"><h3>Super Admin Account</h3></div>
+      <div class="admin-row">
+        <div class="av2">${superAdmin.username[0].toUpperCase()}</div>
+        <div><div class="nm">${superAdmin.username}</div><div class="tag">super admin</div></div>
+        <div class="sp"></div>
+        <button class="btn small" onclick="openPwModal('${superAdmin.username}')">Change Password</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Admin Accounts</h3></div>
+      ${adminRows}
+    </div>`;
+}
+function openPwModal(target){
+  document.getElementById('pwTarget').value = target;
+  document.getElementById('pwNew').value='';
+  document.getElementById('pwModalTitle').textContent = 'Change Password — ' + target;
+  document.getElementById('pwModalOverlay').classList.add('open');
+}
+function closePwModal(){ document.getElementById('pwModalOverlay').classList.remove('open'); }
+function savePassword(){
+  const target = document.getElementById('pwTarget').value;
+  const newPass = document.getElementById('pwNew').value;
+  if(!newPass){ showToast('Enter a new password.'); return; }
+  if(target === superAdmin.username){ superAdmin.password = newPass; }
+  else { const a = admins.find(x=>x.username===target); if(a) a.password = newPass; }
+  closePwModal();
+  showToast('Password updated for ' + target + '.');
+  if(currentView==='passwords') renderPasswordsView();
+}
+
+/* ===================== TOAST ===================== */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+</script>
+</body>
+</html>
